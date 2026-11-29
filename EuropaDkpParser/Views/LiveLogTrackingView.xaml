@@ -122,7 +122,7 @@
             <!-- Bids list and output -->
             <Grid Grid.Column="1" Margin="5,0,0,0">
                 <Grid.RowDefinitions>
-                    <RowDefinition Height="2*"/>
+                    <RowDefinition Height="1.5*"/>
                     <RowDefinition Height="*"/>
                     <RowDefinition Height="Auto"/>
                     <RowDefinition Height="*"/>
@@ -275,14 +275,18 @@
                             </ListView.ItemContainerStyle>
                         </ListView>
 
-                        <Grid Grid.Column="1" >
+                        <Grid Grid.Column="1">
                             <Button Content="{StaticResource CopyRemoveText}" Command="{Binding CopyRemoveSpentMessageToClipboardCommand}" 
                                     HorizontalAlignment="Right" VerticalAlignment="Top" Width="85" Height="30">
                                 <Button.ToolTip>
                                     <TextBlock Text="{StaticResource CopyRemoveSpentTooltip}"/>
                                 </Button.ToolTip>
                             </Button>
-                            <Button Content="{StaticResource CopyText}" Command="{Binding CopySelectedSpentCallToClipboardCommand}" 
+
+                            <Button Content="{StaticResource CopyText}" Command="{Binding CopyMultiSpentCallToClipboardCommand}" 
+                                    HorizontalAlignment="Right" VerticalAlignment="Center" Width="85" Height="30"/>
+
+                            <Button Content="{StaticResource CopySpentText}" Command="{Binding CopySelectedSpentCallToClipboardCommand}" 
                                     HorizontalAlignment="Right" VerticalAlignment="Bottom" Width="85" Height="30"/>
                         </Grid>
                         

@@ -73,7 +73,18 @@
             </ListView.ItemContainerStyle>
         </ListView>
 
-        <Button Grid.Row="3" Content="{StaticResource CopySpentText}" Command="{Binding CopySelectedSpentCallToClipboardCommand}" 
+        <Grid Grid.Row="3">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+
+            <Button Grid.Column="0" Content="{StaticResource CopyMultiText}" Command="{Binding CopyMultiSpentCallToClipboardCommand}" 
                     HorizontalAlignment="Right" Width="100" Height="30" Margin="0,5,0,0" Opacity=".7"/>
+            
+            <Button Grid.Column="1" Content="{StaticResource CopySpentText}" Command="{Binding CopySelectedSpentCallToClipboardCommand}" 
+                    HorizontalAlignment="Right" Width="100" Height="30" Margin="0,5,0,0" Opacity=".7"/>
+        </Grid>
+        
     </Grid>
 </UserControl>

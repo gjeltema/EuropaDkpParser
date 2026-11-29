@@ -259,14 +259,18 @@ public sealed class EqLogTailFile : IEqLogTailFile
         if (SpentCallMessage == null)
             return false;
 
-        LiveSpentCall spentCall = _auctionEndAnalyzer.GetSpentCall(message, channel, timestamp, messageSenderName);
-        if (spentCall != null)
+        bool spentCallFound = false;
+        IEnumerable<LiveSpentCall> spentCalls = _auctionEndAnalyzer.GetSpentCall(message, channel, timestamp, messageSenderName);
+        foreach (LiveSpentCall spentCall in spentCalls)
         {
-            SpentCallMessage?.Invoke(this, new LiveSpentCallEventArgs { SpentCall = spentCall });
-            return true;
+            if (spentCall != null)
+            {
+                SpentCallMessage?.Invoke(this, new LiveSpentCallEventArgs { SpentCall = spentCall });
+                spentCallFound = true;
+            }
         }
 
-        return false;
+        return spentCallFound;
     }
 
     private bool CheckForZoning(string logLineNoTimestamp, string message)

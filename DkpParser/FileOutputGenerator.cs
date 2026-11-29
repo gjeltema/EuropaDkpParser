@@ -10,7 +10,7 @@ public sealed class FileOutputGenerator : IOutputGenerator
 
     public IEnumerable<string> GenerateOutput(RaidEntries raidEntries, Func<string, string> getZoneRaidAlias)
     {
-        Dictionary<DateTime, string> outputLines = new();
+        List<(DateTime timestamp, string line)> outputLines = [];
 
         string currentRaidZone = string.Empty;
         foreach (AttendanceEntry entry in raidEntries.AttendanceEntries.OrderBy(x => x.Timestamp))
@@ -20,34 +20,34 @@ public sealed class FileOutputGenerator : IOutputGenerator
             {
                 currentRaidZone = attendanceRaidZone;
                 DateTime timestamp = entry.Timestamp.AddSeconds(-5);
-                outputLines.Add(timestamp.AddSeconds(-1), string.Empty);
+                outputLines.Add((timestamp.AddSeconds(-1), string.Empty));
                 string line = EqLogLine.LogMessage(timestamp, $"=========================== {currentRaidZone} ===========================");
-                outputLines.Add(timestamp, line);
+                outputLines.Add((timestamp, line));
             }
 
             string attendanceCallLines = string.Join(Environment.NewLine, CreateAttendanceEntry(entry));
-            outputLines.Add(entry.Timestamp, attendanceCallLines);
+            outputLines.Add((entry.Timestamp, attendanceCallLines));
         }
 
         foreach (DkpTransfer transfer in raidEntries.Transfers)
         {
             string transferLine = EqLogLine.LogMessage(transfer.Timestamp, transfer.LogLine);
-            outputLines.Add(transfer.Timestamp, transferLine);
+            outputLines.Add((transfer.Timestamp, transferLine));
         }
 
         foreach (DkpEntry dkpEntry in raidEntries.DkpEntries)
         {
-            outputLines.Add(dkpEntry.Timestamp, dkpEntry.ToLogString());
+            outputLines.Add((dkpEntry.Timestamp, dkpEntry.ToLogString()));
         }
 
         foreach (DkpAwardOverride setDkpEntry in raidEntries.DkpAwardOverrides)
         {
-            outputLines.Add(setDkpEntry.StartTime, setDkpEntry.LogLine);
+            outputLines.Add((setDkpEntry.StartTime, setDkpEntry.LogLine));
             if (setDkpEntry.EndTime != DateTime.MaxValue)
-                outputLines.Add(setDkpEntry.EndTime, EqLogLine.YouTellRaid(setDkpEntry.EndTime, Constants.SetAwardedDKPEndAlternateDelimiter));
+                outputLines.Add((setDkpEntry.EndTime, EqLogLine.YouTellRaid(setDkpEntry.EndTime, Constants.SetAwardedDKPEndAlternateDelimiter)));
         }
 
-        return outputLines.OrderBy(x => x.Key).Select(x => x.Value);
+        return outputLines.OrderBy(x => x.timestamp).Select(x => x.line);
     }
 
     private static IEnumerable<string> CreateAttendanceEntry(AttendanceEntry call)

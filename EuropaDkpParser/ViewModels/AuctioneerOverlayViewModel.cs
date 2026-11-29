@@ -38,6 +38,8 @@ internal sealed class AuctioneerOverlayViewModel : OverlayViewModelBase, IAuctio
 
         CopySelectedSpentCallToClipboardCommand = new DelegateCommand(CopySelectedSpentCallToClipboard, () => SelectedSpentMessageToPaste != null)
             .ObservesProperty(() => SelectedSpentMessageToPaste);
+        CopyMultiSpentCallToClipboardCommand = new DelegateCommand(CopyMultiSpentCallToClipboard, () => !string.IsNullOrWhiteSpace(MultiSpentCallToPaste))
+            .ObservesProperty(() => MultiSpentCallToPaste);
         CopySelectedStatusMessageToClipboardCommand = new DelegateCommand(CopySelectedStatusMessageToClipboard,
             () => SelectedActiveAuction != null && _activeBidTracker.Bids.Any(x => x.ParentAuctionId == SelectedActiveAuction?.Id))
             .ObservesProperty(() => SelectedActiveAuction);
@@ -61,6 +63,8 @@ internal sealed class AuctioneerOverlayViewModel : OverlayViewModelBase, IAuctio
         }
     }
 
+    public DelegateCommand CopyMultiSpentCallToClipboardCommand { get; }
+
     public DelegateCommand CopySelectedSpentCallToClipboardCommand { get; }
 
     public DelegateCommand CopySelectedStatusMessageToClipboardCommand { get; }
@@ -68,6 +72,8 @@ internal sealed class AuctioneerOverlayViewModel : OverlayViewModelBase, IAuctio
     public string CurrentStatusMarker { get; private set => SetProperty(ref field, value); }
 
     public DelegateCommand CycleToNextStatusMarkerCommand { get; }
+
+    public string MultiSpentCallToPaste { get; private set => SetProperty(ref field, value); }
 
     public LiveAuctionDisplay SelectedActiveAuction
     {
@@ -103,6 +109,14 @@ internal sealed class AuctioneerOverlayViewModel : OverlayViewModelBase, IAuctio
         _settings.AuctionOverlayWidth = Width;
         _settings.AuctionOverlayHeight = Height;
         _settings.SaveSettings();
+    }
+
+    private void CopyMultiSpentCallToClipboard()
+    {
+        if (string.IsNullOrWhiteSpace(MultiSpentCallToPaste))
+            return;
+
+        Clip.Copy(MultiSpentCallToPaste);
     }
 
     private void CopySelectedSpentCallToClipboard()
@@ -201,9 +215,7 @@ internal sealed class AuctioneerOverlayViewModel : OverlayViewModelBase, IAuctio
         // in UpdateDisplay.  Therefore, dont clear out SuggestedSpents if SelectedSpent is null, let 
         // UpdateDisplay handle it.
         if (selectedAuction == null)
-        {
             return;
-        }
 
         SuggestedSpentCall selectedSpent = SelectedSpentMessageToPaste;
         SpentMessagesToPaste = _activeBidTracker.GetSpentInfoForCurrentHighBids(selectedAuction.Auction, true);
@@ -271,6 +283,10 @@ internal sealed class AuctioneerOverlayViewModel : OverlayViewModelBase, IAuctio
             SpentMessagesToPaste = [];
         }
 
+        MultiSpentCallToPaste = SpentMessagesToPaste?.Count > 1
+            ? MultiSpentCallToPaste = _activeBidTracker.GetMultiSpentMessage(SpentMessagesToPaste, SelectedActiveAuction.Auction.IsRoll)
+            : string.Empty;
+
         _nextForcedUpdate = DateTime.Now.AddSeconds(10);
     }
 }
@@ -279,6 +295,8 @@ public interface IAuctioneerOverlayViewModel : IOverlayViewModel
 {
     ICollection<LiveAuctionDisplay> ActiveAuctions { get; }
 
+    DelegateCommand CopyMultiSpentCallToClipboardCommand { get; }
+
     DelegateCommand CopySelectedSpentCallToClipboardCommand { get; }
 
     DelegateCommand CopySelectedStatusMessageToClipboardCommand { get; }
@@ -286,6 +304,8 @@ public interface IAuctioneerOverlayViewModel : IOverlayViewModel
     string CurrentStatusMarker { get; }
 
     DelegateCommand CycleToNextStatusMarkerCommand { get; }
+
+    string MultiSpentCallToPaste { get; }
 
     LiveAuctionDisplay SelectedActiveAuction { get; set; }
 

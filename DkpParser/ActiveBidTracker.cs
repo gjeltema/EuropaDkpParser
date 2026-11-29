@@ -149,6 +149,23 @@ public sealed class ActiveBidTracker : IActiveBidTracker
                 .ToList();
     }
 
+    public string GetMultiSpentMessage(ICollection<SuggestedSpentCall> spentCalls, bool isRoll)
+    {
+        if (spentCalls == null || spentCalls.Count == 0)
+            return string.Empty;
+
+        SuggestedSpentCall firstSpentCall = spentCalls.First();
+        string channel = GetChannelShortcut(firstSpentCall.Channel);
+        string itemLink = _itemLinkValues.GetItemLink(firstSpentCall.ItemName);
+        IEnumerable<string> spentMessages = spentCalls.Select(x => $"{x.Winner} {x.DkpSpent}");
+
+        // /rs :::<item link>::: <name1> <dkp amt> | <name2> <dkp amt> | ... SPENT
+        string spentMessage = isRoll
+            ? $"{channel} {Constants.AttendanceDelimiter}{itemLink}{Constants.AttendanceDelimiter} {string.Join('|', spentMessages)} {Constants.RollWin}"
+            : $"{channel} {Constants.AttendanceDelimiter}{itemLink}{Constants.AttendanceDelimiter} {string.Join('|', spentMessages)} {Constants.DkpSpent}";
+        return spentMessage;
+    }
+
     public string GetNextStatusMarkerForSelection(string currentMarker)
         => currentMarker switch
         {
@@ -709,6 +726,8 @@ public interface IActiveBidTracker
     string GetBossKilledName();
 
     ICollection<LiveBidInfo> GetHighBids(LiveAuctionInfo auction, bool lowRollWins);
+
+    string GetMultiSpentMessage(ICollection<SuggestedSpentCall> spentCalls, bool isRoll);
 
     string GetNextStatusMarkerForSelection(string currentMarker);
 

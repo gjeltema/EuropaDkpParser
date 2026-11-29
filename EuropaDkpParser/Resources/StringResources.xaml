@@ -360,6 +360,7 @@
     <system:String x:Key="DkpText">DKP</system:String>
     <system:String x:Key="CopyStatusText">Copy Status</system:String>
     <system:String x:Key="CopySpentText">Copy SPENT</system:String>
+    <system:String x:Key="CopyMultiText">Copy Multi</system:String>
 
     <!-- ReminderDialog -->
     <system:String x:Key="RemindInInterval">Remind me again in</system:String>

@@ -13,22 +13,20 @@ internal sealed partial class DkpSpentAnalyzer
     private readonly Regex _findDigits = FindDigitsRegex();
     private readonly DelimiterStringSanitizer _sanitizer = new();
 
-    public DkpEntry ExtractDkpSpentInfo(string messageFromSender, EqChannel channel, DateTime timestamp, string messageSender)
+    public IEnumerable<DkpEntry> ExtractDkpSpentInfo(string messageFromSender, EqChannel channel, DateTime timestamp, string messageSender)
     {
         Log.Debug($"{LogPrefix} Extracting DKP info from message: {messageFromSender}");
 
-        // [Thu Feb 22 23:27:00 2024] Genoo tells the raid,  '::: Belt of the Pine ::: huggin 3 DKPSPENT'
+        // [Thu Feb 22 23:27:00 2024] Genoo tells the raid,  '::: Belt of the Pine ::: huggin 3 SPENT'
         // [Sun Mar 17 21:40:50 2024] You tell your raid, ':::High Quality Raiment::: Coyote 1 DKPSPENT'
+        // [Thu Feb 22 23:27:00 2024] Genoo tells the raid,  ' :::Belt of the Pine::: Coyote 1 | huggin 3 | Columbia 5 SPENT'
         messageFromSender = _sanitizer.SanitizeDelimiterString(messageFromSender);
 
-        int indexOfFirstDelimiter = messageFromSender.IndexOf(Constants.AttendanceDelimiter);
-        int startOfItemSectionIndex = indexOfFirstDelimiter + Constants.AttendanceDelimiter.Length;
-
-        string[] messageParts = messageFromSender[startOfItemSectionIndex..].Split(Constants.AttendanceDelimiter);
-        if (messageParts.Length != 2)
+        string[] messageParts = messageFromSender.Split(Constants.AttendanceDelimiter);
+        if (messageParts.Length != 3)
         {
             Log.Warning($"{LogPrefix} Unable to extract pieces from DkpEntry - not enough messageParts: {messageFromSender}");
-            return new DkpEntry
+            yield return new DkpEntry
             {
                 Timestamp = timestamp,
                 RawLogLine = messageFromSender,
@@ -38,44 +36,67 @@ internal sealed partial class DkpSpentAnalyzer
             };
         }
 
-        string itemName = messageParts[0].Trim();
+        string itemName = messageParts[1].Trim();
 
-        string afterItemSection = messageParts[1].Trim();
-
-        int indexOfSpace = afterItemSection.IndexOf(' ');
-        if (indexOfSpace < 3)
+        string afterItemSection = messageParts[2];
+        string[] characterSpents = afterItemSection.Split('|', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+        if (characterSpents.Length == 0)
         {
-            Log.Warning($"{LogPrefix} Unable to extract pieces from DkpEntry - index of first space too low: {messageFromSender}");
-            return new DkpEntry
+            Log.Warning($"{LogPrefix} Unable to get character(s) and their DKP spent values: {messageFromSender}");
+            yield return new DkpEntry
             {
                 Timestamp = timestamp,
                 RawLogLine = messageFromSender,
                 Channel = channel,
                 Auctioneer = messageSender,
-                Item = itemName,
-                CharacterName = ProcessName(afterItemSection.TrimEnd('\'').Trim().ToString()),
                 PossibleError = PossibleError.MalformedDkpSpentLine
             };
         }
 
-        string playerName = afterItemSection[0..indexOfSpace];
-
-        DkpEntry dkpEntry = new()
+        foreach (string characterDkpSpent in characterSpents)
         {
-            CharacterName = ProcessName(playerName),
-            Item = itemName,
-            Timestamp = timestamp,
-            RawLogLine = messageFromSender,
-            Auctioneer = messageSender,
-            Channel = channel
-        };
+            string[] characterSpentParts = characterDkpSpent.Split(' ', StringSplitOptions.TrimEntries);
+            if (characterSpentParts.Length < 2)
+            {
+                Log.Warning($"{LogPrefix} Unable to get a character's name and spent value: {messageFromSender}");
+                continue;
+            }
 
-        string endSection = afterItemSection[(indexOfSpace + 1)..];
-        GetDkpAmount(endSection, dkpEntry);
+            string characterName = characterSpentParts[0];
+            int dkpAmount = GetDkpAmount(characterSpentParts[1]);
 
-        Log.Trace($"{LogPrefix} Parsed DKP entry: {dkpEntry}");
+            if (dkpAmount < 0)
+            {
+                Log.Warning($"{LogPrefix} Unable to extract DKP amount from DkpEntry: {messageFromSender}");
+                yield return new()
+                {
+                    CharacterName = ProcessName(characterName),
+                    Item = itemName,
+                    Timestamp = timestamp,
+                    RawLogLine = messageFromSender,
+                    Auctioneer = messageSender,
+                    Channel = channel,
+                    DkpSpent = 0,
+                    PossibleError = PossibleError.ZeroDkp
+                };
+            }
+            else
+            {
+                DkpEntry dkpEntry = new()
+                {
+                    CharacterName = ProcessName(characterName),
+                    Item = itemName,
+                    Timestamp = timestamp,
+                    RawLogLine = messageFromSender,
+                    Auctioneer = messageSender,
+                    Channel = channel,
+                    DkpSpent = dkpAmount
+                };
 
-        return dkpEntry;
+                Log.Trace($"{LogPrefix} Parsed DKP entry: {dkpEntry}");
+                yield return dkpEntry;
+            }
+        }
     }
 
     [GeneratedRegex("\\d+", RegexOptions.Compiled)]
@@ -87,27 +108,18 @@ internal sealed partial class DkpSpentAnalyzer
         return m.Value;
     }
 
-    private void GetDkpAmount(string endText, DkpEntry dkpEntry)
+    private int GetDkpAmount(string text)
     {
-        Log.Debug($"{LogPrefix} {nameof(GetDkpAmount)} for {endText}");
-
         // Get digits, since it must be assumed that the auctioneer will add extraneous characters such as '-' and 'alt'.
-        string dkpNumber = GetDigits(endText);
+        string dkpNumber = GetDigits(text);
         if (string.IsNullOrWhiteSpace(dkpNumber))
-        {
-            Log.Warning($"{LogPrefix} Unable to extract DKP amount from DkpEntry: {dkpEntry.RawLogLine}");
-            dkpEntry.DkpSpent = 0;
-            dkpEntry.PossibleError = PossibleError.ZeroDkp;
-            return;
-        }
+            return -1;
 
         int.TryParse(dkpNumber, out int dkpAmount);
         if (dkpAmount == 0)
-        {
-            Log.Warning($"{LogPrefix} DKP amount for {endText} is 0.  Value parsed: {dkpNumber}");
-            dkpEntry.PossibleError = PossibleError.ZeroDkp;
-        }
-        dkpEntry.DkpSpent = dkpAmount;
+            return -1;
+
+        return dkpAmount;
     }
 
     private string ProcessName(string rawName)

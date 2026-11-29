@@ -21,11 +21,10 @@ internal sealed partial class DkpEntryAnalyzer : IDkpEntryAnalyzer
 
         foreach (EqLogFile log in logParseResults.EqLogFiles)
         {
-            IEnumerable<DkpEntry> dkpEntries = log.LogEntries
-                .Where(x => x.EntryType == LogEntryType.DkpSpent)
-                .Select(ExtractDkpSpentInfo)
-                .Where(x => x != null);
+            IEnumerable<EqLogEntry> dkpLogEntries = log.LogEntries
+                .Where(x => x.EntryType == LogEntryType.DkpSpent);
 
+            ICollection<DkpEntry> dkpEntries = ExtractDkpSpentInfo(dkpLogEntries);
             foreach (DkpEntry dkpEntry in dkpEntries)
             {
                 _raidEntries.DkpEntries.Add(dkpEntry);
@@ -65,69 +64,64 @@ internal sealed partial class DkpEntryAnalyzer : IDkpEntryAnalyzer
             dkpEntry.PossibleError = PossibleError.DkpSpentPlayerNameTypo;
             return;
         }
-
-        // Commented out - too many false positives, almost no real positives.
-        //dkpEntry.PossibleError = PossibleError.PlayerLootedMessageNotFound;
     }
 
-    private DkpEntry ExtractDkpSpentInfo(EqLogEntry entry)
+    private ICollection<DkpEntry> ExtractDkpSpentInfo(IEnumerable<EqLogEntry> dkpLogEntries)
     {
-        try
+        List<DkpEntry> dkpEntries = [];
+        foreach (EqLogEntry dkpLogEntry in dkpLogEntries)
         {
-            entry.Visited = true;
+            dkpLogEntry.Visited = true;
 
-            Log.Debug($"{LogPrefix} Processing {entry.FullLogLine}");
+            Log.Debug($"{LogPrefix} Processing {dkpLogEntry.FullLogLine}");
 
-            // Trim the end single-quote
-            string logLine = entry.LogLine[..^1];
-            string messageSender = GetMessageSenderName(logLine);
-            if (string.IsNullOrEmpty(messageSender))
+            try
             {
-                Log.Warning($"{LogPrefix} Unable to extract message sender from: {entry.FullLogLine}");
-                return null;
-            }
-
-            int indexOfFirstQuote = logLine.IndexOf('\'') + 1;
-            // 12 being a dumb-check value - the "player tells a channel, '" part should be AT LEAST this long
-            // (the actual minimum is definitely higher, but this should catch super odd situations)
-            if (indexOfFirstQuote < 12)
-            {
-                Log.Warning($"{LogPrefix} Index of first quote is too low: {entry.FullLogLine}");
-                return null;
-            }
-
-            string logLineAfterQuote = logLine[indexOfFirstQuote..].Trim();
-
-            DkpEntry dkpEntry = _dkpSpentAnalyzer.ExtractDkpSpentInfo(logLineAfterQuote, entry.Channel, entry.Timestamp, messageSender);
-            dkpEntry.RawLogLine = entry.FullLogLine;
-
-            if (dkpEntry.CharacterName == Constants.Rot)
-            {
-                Log.Debug($"{LogPrefix} DKP call ({entry.FullLogLine}) is for {Constants.Rot}.");
-                return null;
-            }
-
-            if (logLineAfterQuote.IndexOf(Constants.Undo) > 0 || logLineAfterQuote.IndexOf(Constants.Remove) > 0)
-            {
-                Log.Debug($"{LogPrefix} DKP call ({entry.FullLogLine}) is an {Constants.Undo} or {Constants.Remove}.");
-
-                DkpEntry toBeRemoved = GetAssociatedDkpEntry(_raidEntries, dkpEntry);
-                if (toBeRemoved != null)
+                // Trim the end single-quote
+                string logLine = dkpLogEntry.LogLine[..^1];
+                string messageSender = GetMessageSenderName(logLine);
+                if (string.IsNullOrEmpty(messageSender))
                 {
-                    _raidEntries.DkpEntries.Remove(toBeRemoved);
+                    Log.Warning($"{LogPrefix} Unable to extract message sender from: {dkpLogEntry.FullLogLine}");
+                    continue;
                 }
-                return null;
+
+                IEnumerable<DkpEntry> extractedEntries = _dkpSpentAnalyzer.ExtractDkpSpentInfo(logLine, dkpLogEntry.Channel, dkpLogEntry.Timestamp, messageSender);
+                foreach (DkpEntry dkpEntry in extractedEntries)
+                {
+                    dkpEntry.RawLogLine = dkpLogEntry.FullLogLine;
+
+                    if (dkpEntry.CharacterName == Constants.Rot)
+                    {
+                        Log.Debug($"{LogPrefix} DKP call ({dkpLogEntry.FullLogLine}) is for {Constants.Rot}.");
+                        continue;
+                    }
+
+                    if (logLine.IndexOf(Constants.Undo) > 0 || logLine.IndexOf(Constants.Remove) > 0)
+                    {
+                        Log.Debug($"{LogPrefix} DKP call ({dkpLogEntry.FullLogLine}) is an {Constants.Undo} or {Constants.Remove}.");
+
+                        DkpEntry toBeRemoved = GetAssociatedDkpEntry(_raidEntries, dkpEntry);
+                        if (toBeRemoved != null)
+                        {
+                            _raidEntries.DkpEntries.Remove(toBeRemoved);
+                        }
+                        continue;
+                    }
+
+                    CheckDkpPlayerName(dkpEntry);
+
+                    dkpEntries.Add(dkpEntry);
+                }
             }
-
-            CheckDkpPlayerName(dkpEntry);
-
-            return dkpEntry;
+            catch (Exception ex)
+            {
+                EuropaDkpParserException eex = new("An unexpected error occurred when analyzing a DKPSPENT call.", dkpLogEntry.FullLogLine, ex);
+                throw eex;
+            }
         }
-        catch (Exception ex)
-        {
-            EuropaDkpParserException eex = new("An unexpected error occurred when analyzing a DKPSPENT call.", entry.FullLogLine, ex);
-            throw eex;
-        }
+
+        return dkpEntries;
     }
 
     private DkpEntry GetAssociatedDkpEntry(RaidEntries raidEntries, DkpEntry dkpEntry)

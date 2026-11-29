@@ -56,6 +56,8 @@ internal sealed class LiveLogTrackingViewModel : WindowViewModelBase, ILiveLogTr
 
         CopySelectedSpentCallToClipboardCommand = new DelegateCommand(CopySelectedSpentCallToClipboard, () => SelectedSpentMessageToPaste != null)
             .ObservesProperty(() => SelectedSpentMessageToPaste);
+        CopyMultiSpentCallToClipboardCommand = new DelegateCommand(CopyMultiSpentCallToClipboard, () => !string.IsNullOrWhiteSpace(MultiSpentCallToPaste))
+            .ObservesProperty(() => MultiSpentCallToPaste);
         CopySelectedStatusMessageToClipboardCommand = new DelegateCommand(CopySelectedStatusMessageToClipboard, () => !string.IsNullOrWhiteSpace(AuctionStatusMessageToPaste))
             .ObservesProperty(() => AuctionStatusMessageToPaste);
         CopyRemoveSpentMessageToClipboardCommand = new DelegateCommand(CopyRemoveSelectedSpentCallToClipboard, () => SelectedSpentMessageToPaste != null)
@@ -101,6 +103,8 @@ internal sealed class LiveLogTrackingViewModel : WindowViewModelBase, ILiveLogTr
     public DelegateCommand ChangeBidCharacterNameCommand { get; }
 
     public ICollection<CompletedAuction> CompletedAuctions { get; private set => SetProperty(ref field, value); }
+
+    public DelegateCommand CopyMultiSpentCallToClipboardCommand { get; }
 
     public DelegateCommand CopyRemoveSpentMessageToClipboardCommand { get; }
 
@@ -229,6 +233,8 @@ internal sealed class LiveLogTrackingViewModel : WindowViewModelBase, ILiveLogTr
     public bool LowRollWins { get; set => SetProperty(ref field, value); }
 
     public ICollection<MezBreak> MezBreaks { get; set => SetProperty(ref field, value); }
+
+    public string MultiSpentCallToPaste { get; private set => SetProperty(ref field, value); }
 
     public DelegateCommand ReactivateCompletedAuctionCommand { get; }
 
@@ -419,6 +425,14 @@ internal sealed class LiveLogTrackingViewModel : WindowViewModelBase, ILiveLogTr
         EnableSpellCheckOverlayMove = false;
         _spellTracker?.Close();
         _spellTracker = null;
+    }
+
+    private void CopyMultiSpentCallToClipboard()
+    {
+        if (string.IsNullOrWhiteSpace(MultiSpentCallToPaste))
+            return;
+
+        Clip.Copy(MultiSpentCallToPaste);
     }
 
     private void CopyRemoveSelectedSpentCallToClipboard()
@@ -623,15 +637,21 @@ internal sealed class LiveLogTrackingViewModel : WindowViewModelBase, ILiveLogTr
 
     private void UpdateActiveAuctionSelected(LiveBidInfo selectedCurrentBid, SuggestedSpentCall selectedSpent)
     {
-        if (SelectedActiveAuction != null)
+        MultiSpentCallToPaste = string.Empty;
+
+        LiveAuctionDisplay selectedAuction = SelectedActiveAuction;
+        if (selectedAuction != null)
         {
             UpdateBidsListing(selectedCurrentBid);
 
-            HighBids = new List<LiveBidInfo>(_activeBidTracker.GetHighBids(SelectedActiveAuction.Auction, LowRollWins));
+            HighBids = new List<LiveBidInfo>(_activeBidTracker.GetHighBids(selectedAuction.Auction, LowRollWins));
 
-            SpentMessagesToPaste = _activeBidTracker.GetSpentInfoForCurrentHighBids(SelectedActiveAuction.Auction, LowRollWins);
+            SpentMessagesToPaste = _activeBidTracker.GetSpentInfoForCurrentHighBids(selectedAuction.Auction, LowRollWins);
             if (SpentMessagesToPaste.Count > 0)
             {
+                if (SpentMessagesToPaste.Count > 1)
+                    MultiSpentCallToPaste = _activeBidTracker.GetMultiSpentMessage(SpentMessagesToPaste, selectedAuction.Auction.IsRoll);
+
                 if (selectedSpent != null)
                 {
                     SuggestedSpentCall matchingSpent = SpentMessagesToPaste.FirstOrDefault(x => x.Winner == selectedSpent.Winner
@@ -789,6 +809,8 @@ public interface ILiveLogTrackingViewModel : IAttendanceSnapshot, IWindowViewMod
 
     ICollection<CompletedAuction> CompletedAuctions { get; }
 
+    DelegateCommand CopyMultiSpentCallToClipboardCommand { get; }
+
     DelegateCommand CopyRemoveSpentMessageToClipboardCommand { get; }
 
     DelegateCommand CopySelectedSpentCallToClipboardCommand { get; }
@@ -832,6 +854,8 @@ public interface ILiveLogTrackingViewModel : IAttendanceSnapshot, IWindowViewMod
     bool LowRollWins { get; set; }
 
     ICollection<MezBreak> MezBreaks { get; }
+
+    string MultiSpentCallToPaste { get; }
 
     DelegateCommand ReactivateCompletedAuctionCommand { get; }
 
