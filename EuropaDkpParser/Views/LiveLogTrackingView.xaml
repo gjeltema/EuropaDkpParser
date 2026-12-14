@@ -283,7 +283,7 @@
                                 </Button.ToolTip>
                             </Button>
 
-                            <Button Content="{StaticResource CopyText}" Command="{Binding CopyMultiSpentCallToClipboardCommand}" 
+                            <Button Content="{StaticResource CopyMultiText}" Command="{Binding CopyMultiSpentCallToClipboardCommand}" 
                                     HorizontalAlignment="Right" VerticalAlignment="Center" Width="85" Height="30"/>
 
                             <Button Content="{StaticResource CopySpentText}" Command="{Binding CopySelectedSpentCallToClipboardCommand}" 
