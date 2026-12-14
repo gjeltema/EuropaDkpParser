@@ -254,16 +254,25 @@ public sealed class RaidValues : IRaidValues
 
     private void LoadDkpDiscountsSection(string[] fileContents)
     {
-        // Classname    DiscountZoneOrBoss  RAThreshold DiscountFraction
+        // Classname RAThreshold DiscountFraction DiscountZoneOrBoss
+        // If DiscountZoneOrBoss is null or empty, discount applies everywhere
         List<DkpDiscountConfiguration> configurations = [];
         List<string> entries = GetAllEntriesInSection(fileContents, DkpDiscountsSection);
         foreach (string entry in entries)
         {
             string[] values = entry.Split(Delimiter);
+            if (values.Length < 3)
+            {
+                Log.Warning($"{LogPrefix} Discount configuration lacks enough configuration parts, skipping entry: {entry}");
+                continue;
+            }
+
             string className = values[0];
-            string zoneOrBoss = values[1];
-            int raThreshold = int.Parse(values[2]);
-            double discountFraction = int.Parse(values[3]) / 100.0;
+            int raThreshold = int.Parse(values[1]);
+            double discountFraction = int.Parse(values[2]) / 100.0;
+            string zoneOrBoss = string.Empty;
+            if (values.Length > 3)
+                zoneOrBoss = values[3];
 
             DkpDiscountConfiguration config = new()
             {

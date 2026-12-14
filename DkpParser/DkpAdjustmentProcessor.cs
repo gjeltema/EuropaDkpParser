@@ -73,7 +73,7 @@ public sealed class DkpAdjustmentProcessor : IDkpAdjustments
     {
         List<DkpDiscountConfiguration> discountRules = _discounts
             .Where(x => x.ClassName == className)
-            .Where(x => x.DiscountZoneOrBoss == associatedAttendance.CallName || x.DiscountZoneOrBoss == associatedAttendance.ZoneName)
+            .Where(x => string.IsNullOrEmpty(x.DiscountZoneOrBoss) || x.DiscountZoneOrBoss == associatedAttendance.CallName || x.DiscountZoneOrBoss == associatedAttendance.ZoneName)
             .ToList();
 
         return discountRules;
