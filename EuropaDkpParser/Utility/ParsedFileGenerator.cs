@@ -68,8 +68,10 @@ internal sealed class ParsedFileGenerator
 
     public async Task GetCharacterSlainSummaryAsync(DateTime startTime, DateTime endTime, string characterName, string bossName, string outputDirectory)
     {
+        //** Alter - use endTime - 5 mins
         ICharacterDeathParser characterDeathParser = new CharacterDeathParser(_settings, characterName, bossName);
         ICollection<EqLogFile> logFiles = await Task.Run(() => characterDeathParser.GetEqLogFiles(startTime, endTime));
+        //** CharacterDeathAnalyzer.AnalyzeCharacterDeathEntries(characterName, bossName, logFiles);
 
         string characterDeathOutputFile = $"{Constants.CharacterDeathFileNamePrefix}{DateTime.Now:yyyyMMdd-HHmmss}.txt";
         string characterDeathOutputFullPath = Path.Combine(outputDirectory, characterDeathOutputFile);

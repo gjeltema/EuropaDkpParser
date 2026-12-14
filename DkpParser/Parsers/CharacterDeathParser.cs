@@ -19,7 +19,9 @@ public sealed class CharacterDeathParser : EqLogParserBase, ICharacterDeathParse
 
     public ICollection<EqLogFile> GetEqLogFiles(DateTime startTime, DateTime endTime)
     {
-        string characterSlainMessage = $"{_characterName}{Constants.Slain}";
+        string characterSlainMessage = _characterName == "You"
+            ? Constants.SlainYou
+            : $"{_characterName}{Constants.Slain}";
 
         List<EqLogFile> logFiles = [];
         foreach (string logFileName in _settings.SelectedLogFiles)
@@ -47,6 +49,7 @@ public sealed class CharacterDeathParser : EqLogParserBase, ICharacterDeathParse
     {
         EqLogFile processedFile = new();
 
+        //** Need to alter this, and not just look for slain message - just get the log up to the timestamp noted, and let the analyzer do the rest.
         List<EqLogEntry> slainEntries = parsedFile.LogEntries.Where(x => x.LogLine.StartsWith(characterSlainMessage)).ToList();
         foreach (EqLogEntry slainEntry in slainEntries)
         {
@@ -72,6 +75,7 @@ public sealed class CharacterDeathParser : EqLogParserBase, ICharacterDeathParse
 
     internal sealed class CharacterDeathOtherEntryParser : IParseEntry
     {
+        private readonly RelevantCharacterEntryChecker _characterChecker;
         private readonly string _characterName;
         private readonly EqLogFile _logFile;
 
@@ -79,11 +83,14 @@ public sealed class CharacterDeathParser : EqLogParserBase, ICharacterDeathParse
         {
             _logFile = logFile;
             _characterName = characterName;
+
+            _characterChecker = new(characterName);
         }
 
         public void ParseEntry(ReadOnlySpan<char> logLine, DateTime entryTimeStamp)
         {
-            if (ParseCharacterDeathInfoWithoutBossName(logLine, _characterName))
+            if (ParseCharacterDeathInfoWithoutBossName(logLine, _characterName)
+                || _characterChecker.IsRelevantCharacterEntry(logLine))
             {
                 AddLogEntry(logLine, entryTimeStamp);
                 return;
@@ -92,16 +99,17 @@ public sealed class CharacterDeathParser : EqLogParserBase, ICharacterDeathParse
 
         internal static bool ParseCharacterDeathInfoWithoutBossName(ReadOnlySpan<char> logLine, string characterName)
         {
-            return logLine.Contains(characterName)
-            || logLine.StartsWith(Constants.RaidYou) || logLine.Contains(Constants.RaidOther)
+            return logLine.StartsWith(Constants.RaidYou) || logLine.Contains(Constants.RaidOther)
             || logLine.StartsWith(Constants.AuctionYou) || logLine.Contains(Constants.AuctionOther)
             || logLine.StartsWith(Constants.OocYou) || logLine.Contains(Constants.OocOther)
             || logLine.StartsWith(Constants.GuildYou) || logLine.Contains(Constants.GuildOther)
             || logLine.StartsWith(Constants.GroupYou) || logLine.Contains(Constants.GroupOther)
             || logLine.StartsWith(Constants.SayYou) || logLine.Contains(Constants.SayOther)
             || logLine.StartsWith(Constants.AuctionYou) || logLine.Contains(Constants.AuctionOther)
-            || logLine.StartsWith(Constants.Twitches) || logLine.Contains(Constants.Rampage) || logLine.EndsWith(Constants.BeginsCastSpell) || logLine.Contains(Constants.Slain)
-            || logLine.Contains(" Eu.heals:") || logLine.Contains(" Eu.ch:") || logLine.Contains(" Eu.officers:");
+            || logLine.StartsWith(Constants.Twitches) || logLine.Contains(Constants.Rampage) || logLine.EndsWith(Constants.BeginsCastSpell)
+            || logLine.Contains(Constants.Slain) || logLine.Contains(Constants.SlainYou)
+            || logLine.Contains(" Eu.heals:") || logLine.Contains(" Eu.ch:") || logLine.Contains(" Eu.officers:")
+            || logLine.Contains(Constants.InterruptedOther);
         }
 
         private void AddLogEntry(ReadOnlySpan<char> logLine, DateTime entryTimeStamp)
@@ -120,6 +128,7 @@ public sealed class CharacterDeathParser : EqLogParserBase, ICharacterDeathParse
     private sealed class CharacterDeathOtherWithBossNameEntryParser : IParseEntry
     {
         private readonly string _bossName;
+        private readonly RelevantCharacterEntryChecker _characterChecker;
         private readonly string _characterName;
         private readonly EqLogFile _logFile;
 
@@ -128,12 +137,15 @@ public sealed class CharacterDeathParser : EqLogParserBase, ICharacterDeathParse
             _logFile = logFile;
             _characterName = characterName;
             _bossName = bossName;
+
+            _characterChecker = new(characterName);
         }
 
         public void ParseEntry(ReadOnlySpan<char> logLine, DateTime entryTimeStamp)
         {
             if (logLine.Contains(_bossName)
-                || CharacterDeathOtherEntryParser.ParseCharacterDeathInfoWithoutBossName(logLine, _characterName))
+                || CharacterDeathOtherEntryParser.ParseCharacterDeathInfoWithoutBossName(logLine, _characterName)
+                || _characterChecker.IsRelevantCharacterEntry(logLine))
             {
                 AddLogEntry(logLine, entryTimeStamp);
                 return;
@@ -150,6 +162,33 @@ public sealed class CharacterDeathParser : EqLogParserBase, ICharacterDeathParse
             };
 
             _logFile.LogEntries.Add(logEntry);
+        }
+    }
+
+    private sealed class RelevantCharacterEntryChecker
+    {
+        private readonly string _characterCrushes;
+        private readonly string _characterName;
+        private readonly string _characterPierces;
+        private readonly string _characterSlashes;
+
+        public RelevantCharacterEntryChecker(string characterName)
+        {
+            _characterName = characterName;
+            _characterSlashes = $"{characterName} slashes ";
+            _characterPierces = $"{characterName} pierces ";
+            _characterCrushes = $"{characterName} crushes ";
+        }
+
+        public bool IsRelevantCharacterEntry(ReadOnlySpan<char> logLine)
+        {
+            if (!logLine.Contains(_characterName))
+                return false;
+
+            if (logLine.Contains(_characterSlashes) || logLine.Contains(_characterPierces) || logLine.Contains(_characterCrushes))
+                return false;
+
+            return true;
         }
     }
 }

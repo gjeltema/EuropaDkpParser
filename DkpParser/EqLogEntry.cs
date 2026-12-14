@@ -9,6 +9,13 @@ using System.Diagnostics;
 [DebuggerDisplay("{DebugDisplay,nq}")]
 public sealed class EqLogEntry
 {
+    public string AnnotatedFullLogLine
+        => string.IsNullOrEmpty(Annotation)
+        ? $"{Timestamp.ToEqLogTimestamp()} {LogLine}"
+        : $"{Timestamp.ToEqLogTimestamp()} {LogLine}  [[ {Annotation}";
+
+    public string Annotation { get; set; } = string.Empty;
+
     public EqChannel Channel { get; set; } = EqChannel.None;
 
     public LogEntryType EntryType { get; set; } = LogEntryType.Unknown;

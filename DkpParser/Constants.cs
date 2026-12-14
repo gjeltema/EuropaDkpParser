@@ -30,6 +30,7 @@ public static class Constants
     public const string CharacterDeathFileNamePrefix = "CharacterDeath-";
     public const string CommunicationFileNamePrefix = "CommunicationOutput-";
     public const string CompletelyHealed = " is completely healed.";
+    public const string CompletelyHealedYou = " You are completely healed.";
     public const string ConversationFileNamePrefix = "ConversationOutput-";
     public const string Crashed = "CRASHED";
     public const string CrashedAlternateDelimiter = $"{AlternateDelimiter}{Crashed}{AlternateDelimiter}";
@@ -55,6 +56,7 @@ public static class Constants
     public const string HitSquad = "HITSQUAD";
     public const string HitSquadWithAlternateDelimiter = $"{AlternateDelimiter}{HitSquad}{AlternateDelimiter}";
     public const string HitSquadWithDelimiter = $"{AttendanceDelimiter}{HitSquad}{AttendanceDelimiter}";
+    public const string InterruptedOther = " casting is interrupted!";
     // [Wed Mar 13 20:32:16 2024] You say to your guild, 'Yes, a number of us are LFG at the book for a raid invite.'
     public const string JoinedRaid = " joined the raid.";
     public const string KillCall = "KILL";
